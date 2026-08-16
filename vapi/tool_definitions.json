@@ -1,0 +1,141 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_customer",
+      "description": "Verifies the caller's identity against the account on file using the last 4 digits of their PAN or their birth year. Must be called and must return verified: true before any debt, loan, or EMI details are disclosed to the caller.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The customer's unique account ID for this call, e.g. ACC-88392"
+          },
+          "verification_code": {
+            "type": "string",
+            "description": "The 4-digit PAN suffix or 4-digit birth year the customer provided, exactly as spoken."
+          }
+        },
+        "required": ["account_id", "verification_code"]
+      }
+    },
+    "server": {
+      "url": "https://overture-lens-patriarch.ngrok-free.dev/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_promise_to_pay",
+      "description": "Logs a Promise-to-Pay commitment after the customer has agreed on a date and amount. Only call this once the customer has clearly committed, not while still negotiating.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The customer's account ID."
+          },
+          "ptp_date": {
+            "type": "string",
+            "description": "The agreed payment date resolved to ISO-8601 format (YYYY-MM-DD), e.g. 2026-08-14. Convert relative dates like 'Friday' or 'next week' to an actual calendar date before calling this."
+          },
+          "amount": {
+            "type": "number",
+            "description": "The amount in INR the customer has committed to pay. Defaults to the full overdue amount unless a smaller, pre-approved partial amount was negotiated."
+          }
+        },
+        "required": ["account_id", "ptp_date", "amount"]
+      }
+    },
+    "server": {
+      "url": "https://overture-lens-patriarch.ngrok-free.dev/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payment_link",
+      "description": "Triggers a payment link to be sent to the customer's registered mobile number via SMS or WhatsApp. Call this immediately after a successful log_promise_to_pay.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The customer's account ID."
+          },
+          "channel": {
+            "type": "string",
+            "enum": ["SMS", "WhatsApp", "BOTH"],
+            "description": "Delivery channel for the payment link. Default to SMS unless the customer specifically asks for WhatsApp."
+          }
+        },
+        "required": ["account_id", "channel"]
+      }
+    },
+    "server": {
+      "url": "https://overture-lens-patriarch.ngrok-free.dev/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "escalate_to_agent",
+      "description": "Routes the call/case to a human collections agent for cases that need judgment beyond the bot's authority: financial hardship requests and debt disputes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The customer's account ID."
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["HARDSHIP_REQUEST", "DISPUTE"],
+            "description": "Why this case is being escalated."
+          }
+        },
+        "required": ["account_id", "reason"]
+      }
+    },
+    "server": {
+      "url": "https://overture-lens-patriarch.ngrok-free.dev/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_disposition",
+      "description": "Logs the final outcome of the call. Must be called exactly once before every call ends, regardless of how the call went.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The customer's account ID."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PTP_AGREED",
+              "ALREADY_PAID",
+              "DISPUTED",
+              "HARDSHIP_ESCALATED",
+              "WRONG_PERSON",
+              "DO_NOT_CALL",
+              "NO_RESPONSE"
+            ],
+            "description": "The final call outcome."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Short free-text context for the disposition, e.g. payment method/date claimed, callback time requested, or reason for a failed verification."
+          }
+        },
+        "required": ["account_id", "status"]
+      }
+    },
+    "server": {
+      "url": "https://overture-lens-patriarch.ngrok-free.dev/webhook"
+    }
+  }
+]
